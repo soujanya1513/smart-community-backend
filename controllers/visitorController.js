@@ -1,0 +1,71 @@
+const QRCode = require('qrcode');
+const Visitor = require('../models/Visitor');
+
+// Generate QR Code for Visitor
+exports.generateQR = async (req, res) => {
+  try {
+    const { visitorName, visitorPhone, purpose, expectedDate } = req.body;
+
+    // Generate unique QR code data
+    const qrData = `VISITOR-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+    // Generate QR code image
+    const qrCodeImage = await QRCode.toDataURL(qrData);
+
+    const visitor = await Visitor.create({
+      userId: req.user.id,
+      qrCode: qrData,
+      visitorName,
+      visitorPhone,
+      purpose: purpose || 'General Visit',
+      expectedDate: expectedDate || new Date(),
+      verified: false,
+      residentId: req.user.id
+    });
+
+    res.status(201).json({
+      visitor,
+      qrCodeImage
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Verify and Check-in Visitor
+exports.verifyVisitor = async (req, res) => {
+  try {
+    const { qrCode } = req.body;
+
+    const visitor = await Visitor.findOne({ qrCode })
+      .populate('residentId', 'fullName block houseNumber');
+
+    if (!visitor) {
+      return res.status(404).json({ message: 'Invalid QR code' });
+    }
+
+    if (visitor.entryTime) {
+      return res.status(400).json({ message: 'Visitor already checked in' });
+    }
+
+    visitor.entryTime = new Date();
+    visitor.verified = true;
+    visitor.verifiedBy = req.user.fullName || 'Security';
+    await visitor.save();
+
+    res.json(visitor);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Get User Visitors
+exports.getUserVisitors = async (req, res) => {
+  try {
+    const visitors = await Visitor.find({ residentId: req.user.id })
+      .sort('-createdAt');
+    res.json(visitors);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
