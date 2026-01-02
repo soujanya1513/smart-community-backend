@@ -31,18 +31,34 @@ exports.markAsRead = async (req, res) => {
   }
 };
 
-// Create Alert (Admin)
+// Create Alert (Admin) - Broadcasts to ALL users
 exports.createAlert = async (req, res) => {
   try {
-    const { message, type, userId } = req.body;
+    const { message, type } = req.body;
+    const User = require('../models/User');
 
-    const alert = await Alert.create({
-      userId,
-      message,
-      type
+    // Get all approved users (residents, admins, and security)
+    const users = await User.find({ 
+      approved: true,
+      role: { $in: ['admin', 'resident', 'security'] }
+    }).select('_id');
+
+    // Create an alert for each user
+    const alertPromises = users.map(user => 
+      Alert.create({
+        userId: user._id,
+        message,
+        type
+      })
+    );
+
+    const alerts = await Promise.all(alertPromises);
+
+    res.status(201).json({ 
+      message: 'Alert broadcasted to all users',
+      count: alerts.length,
+      alerts 
     });
-
-    res.status(201).json(alert);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

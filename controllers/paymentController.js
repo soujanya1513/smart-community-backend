@@ -21,10 +21,10 @@ exports.bulkUpdateByUtr = async (req, res) => {
 };
 const Payment = require('../models/Payment');
 
-// Create Payment
+// Create Payment - Now creates pending payment that requires admin verification
 exports.createPayment = async (req, res) => {
   try {
-    const { amount, month } = req.body;
+    const { amount, month, utr } = req.body;
 
     // Generate transaction ID
     const transactionId = 'TXN' + Date.now() + Math.random().toString(36).substr(2, 9).toUpperCase();
@@ -34,10 +34,33 @@ exports.createPayment = async (req, res) => {
       amount,
       month,
       transactionId,
-      status: 'completed'
+      utr: utr || '', // UTR (UPI Transaction Reference) provided by user after payment
+      status: 'pending' // Changed from 'completed' to 'pending' - requires admin verification
     });
 
     res.status(201).json(payment);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Verify Payment (Admin) - Admin verifies and approves payment
+exports.verifyPayment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, utr } = req.body; // status can be 'completed' or 'failed'
+
+    const payment = await Payment.findByIdAndUpdate(
+      id,
+      { status, utr: utr || '' },
+      { new: true }
+    ).populate('userId', 'fullName email block houseNumber');
+
+    if (!payment) {
+      return res.status(404).json({ message: 'Payment not found' });
+    }
+
+    res.json(payment);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -69,3 +69,49 @@ exports.getUserVisitors = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+// Get All Pending Visitors (Security)
+exports.getAllPendingVisitors = async (req, res) => {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const visitors = await Visitor.find({
+      expectedDate: { $gte: today, $lt: tomorrow },
+      verified: false
+    })
+      .populate('residentId', 'fullName block houseNumber phone')
+      .sort('expectedDate');
+    
+    res.json(visitors);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Check-in Visitor by ID (Security)
+exports.checkInVisitor = async (req, res) => {
+  try {
+    const visitor = await Visitor.findById(req.params.id)
+      .populate('residentId', 'fullName block houseNumber');
+
+    if (!visitor) {
+      return res.status(404).json({ message: 'Visitor not found' });
+    }
+
+    if (visitor.entryTime) {
+      return res.status(400).json({ message: 'Visitor already checked in' });
+    }
+
+    visitor.entryTime = new Date();
+    visitor.verified = true;
+    visitor.verifiedBy = req.user.fullName || 'Security';
+    await visitor.save();
+
+    res.json({ message: 'Visitor checked in successfully', visitor });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};

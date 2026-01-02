@@ -50,6 +50,10 @@ const userSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  paymentDescription: {
+    type: String,
+    default: ''
+  },
   upiQrUrl: {
     type: String,
     default: ''

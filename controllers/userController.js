@@ -87,11 +87,21 @@ exports.denyUser = async (req, res) => {
 // Update User Profile
 exports.updateProfile = async (req, res) => {
   try {
-    const { fullName, phone, block, houseNumber } = req.body;
+    const { fullName, phone, block, houseNumber, paymentDescription } = req.body;
+    
+    // If admin is updating another user, use params.id, else use req.user.id
+    const userId = req.params.id || req.user.id;
+
+    const updateData = { fullName, phone, block, houseNumber };
+    
+    // Only admin can update paymentDescription
+    if (paymentDescription !== undefined && req.user.role === 'admin') {
+      updateData.paymentDescription = paymentDescription;
+    }
 
     const user = await User.findByIdAndUpdate(
-      req.user.id,
-      { fullName, phone, block, houseNumber },
+      userId,
+      updateData,
       { new: true, runValidators: true }
     ).select('-password');
 

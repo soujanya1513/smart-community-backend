@@ -21,7 +21,8 @@ const paymentSchema = new mongoose.Schema({
   },
   transactionId: {
     type: String,
-    required: true
+    required: true,
+    unique: true
   },
   utr: {
     type: String,

@@ -18,6 +18,7 @@ router.get('/', protect, admin, getAllUsers);
 router.put('/approve/:id', protect, admin, approveUser);
 router.put('/deny/:id', protect, admin, denyUser);
 router.put('/profile', protect, updateProfile);
+router.put('/profile/:id', protect, admin, updateProfile);
 router.get('/:id', protect, getUserById);
 
 module.exports = router;
